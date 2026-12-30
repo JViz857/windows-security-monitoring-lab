@@ -1,0 +1,249 @@
+{
+    "title": "Windows Security Monitoring",
+    "description": "Failed logins, logon activity, startups and shutdowns, and brute-force detections from local Windows event logs",
+    "inputs": {
+        "input_global_trp": {
+            "options": {
+                "defaultValue": "-30d@d,now",
+                "token": "global_time"
+            },
+            "title": "Global Time Range",
+            "type": "input.timerange"
+        }
+    },
+    "defaults": {
+        "dataSources": {
+            "ds.search": {
+                "options": {
+                    "queryParameters": {
+                        "earliest": "$global_time.earliest$",
+                        "latest": "$global_time.latest$"
+                    }
+                }
+            },
+            "ds.spl2": {
+                "options": {
+                    "queryParameters": {
+                        "earliest": "$global_time.earliest$",
+                        "latest": "$global_time.latest$"
+                    }
+                }
+            }
+        },
+        "visualizations": {
+            "global": {
+                "showProgressBar": true
+            }
+        }
+    },
+    "visualizations": {
+        "viz_3tOh8ugr": {
+            "dataSources": {
+                "primary": "ds_pKVrkfEL"
+            },
+            "options": {
+                "dataValuesDisplay": "off",
+                "legendDisplay": "right",
+                "legendTruncation": "ellipsisMiddle",
+                "showIndependentYRanges": false,
+                "showRoundedY2AxisLabels": false,
+                "showSplitSeries": false,
+                "showY2MajorGridLines": true,
+                "stackMode": "auto",
+                "xAxisTitleVisibility": "show",
+                "y2AxisAbbreviation": "auto",
+                "y2AxisTitleVisibility": "show",
+                "yAxisAbbreviation": "auto",
+                "yAxisScale": "linear",
+                "yAxisTitleVisibility": "show"
+            },
+            "title": "Logins by Type",
+            "type": "splunk.bar"
+        },
+        "viz_Qbs9cxdt": {
+            "dataSources": {
+                "primary": "ds_XTrLCuCp"
+            },
+            "options": {
+                "dataValuesDisplay": "off",
+                "legendDisplay": "right",
+                "legendTruncation": "ellipsisMiddle",
+                "showIndependentYRanges": false,
+                "showOverlayY2Axis": false,
+                "showRoundedY2AxisLabels": false,
+                "showSplitSeries": false,
+                "showY2MajorGridLines": true,
+                "stackMode": "auto",
+                "xAxisLabelRotation": 0,
+                "xAxisTitleVisibility": "show",
+                "y2AxisAbbreviation": "auto",
+                "y2AxisScale": "linear",
+                "y2AxisTitleVisibility": "show",
+                "yAxisAbbreviation": "auto",
+                "yAxisScale": "linear",
+                "yAxisTitleVisibility": "show"
+            },
+            "title": "Startups and Shutdowns",
+            "type": "splunk.column"
+        },
+        "viz_tQ8nuXq3": {
+            "dataSources": {
+                "primary": "ds_FbOcCE68"
+            },
+            "options": {
+                "dataValuesDisplay": "off",
+                "legendDisplay": "off",
+                "legendTruncation": "ellipsisMiddle",
+                "showIndependentYRanges": false,
+                "showOverlayY2Axis": false,
+                "showRoundedY2AxisLabels": false,
+                "showSplitSeries": false,
+                "showY2MajorGridLines": true,
+                "stackMode": "auto",
+                "xAxisLabelRotation": 0,
+                "xAxisTitleVisibility": "show",
+                "y2AxisAbbreviation": "auto",
+                "y2AxisScale": "linear",
+                "y2AxisTitleVisibility": "show",
+                "yAxisAbbreviation": "auto",
+                "yAxisScale": "linear",
+                "yAxisTitleVisibility": "show"
+            },
+            "title": "Failed Logins per Day",
+            "type": "splunk.column"
+        },
+        "viz_top10": {
+            "dataSources": {
+                "primary": "ds_YCB5EhyY"
+            },
+            "options": {},
+            "title": "Top 10 Event Codes",
+            "type": "splunk.table"
+        },
+        "viz_brute": {
+            "dataSources": {
+                "primary": "ds_SUP5k5s3"
+            },
+            "options": {},
+            "title": "Brute-Force Detections (3+ failures in 5 min)",
+            "type": "splunk.table"
+        }
+    },
+    "dataSources": {
+        "ds_FbOcCE68": {
+            "name": "Failed Logins per Day search",
+            "options": {
+                "query": "index=main source=\"WinEventLog:Security\" EventCode=4625 | timechart span=1d count as \"Failed logins\""
+            },
+            "type": "ds.search"
+        },
+        "ds_SUP5k5s3": {
+            "name": "Brute-Force Detections search",
+            "options": {
+                "query": "index=main source=\"WinEventLog:Security\" EventCode=4625\r\n| eval target=mvindex(Account_Name,1)\r\n| bin _time span=5m\r\n| stats count as failures by _time, target\r\n| where failures>=3"
+            },
+            "type": "ds.search"
+        },
+        "ds_XTrLCuCp": {
+            "name": "Startups and Shutdowns search",
+            "options": {
+                "query": "index=main source=\"WinEventLog:System\" EventCode IN (6005,6006,6008)\r\n| eval event=case(EventCode=6005,\"Startup\", EventCode=6006,\"Clean shutdown\", EventCode=6008,\"Unexpected shutdown\")\r\n| timechart span=1d count by event"
+            },
+            "type": "ds.search"
+        },
+        "ds_YCB5EhyY": {
+            "name": "Top 10 Event Codes search",
+            "options": {
+                "query": "index=main sourcetype=*WinEventLog* | stats count by source, EventCode | sort - count | head 10"
+            },
+            "type": "ds.search"
+        },
+        "ds_pKVrkfEL": {
+            "name": "Logins by Type search",
+            "options": {
+                "query": "index=main source=\"WinEventLog:Security\" EventCode=4624\n| eval logon=case(Logon_Type=2,\"Interactive (keyboard)\", Logon_Type=3,\"Network\", Logon_Type=5,\"Service\", Logon_Type=7,\"Unlock\", Logon_Type=10,\"Remote Desktop\", Logon_Type=11,\"Cached\", true(),\"Other\")\n| stats count by logon | sort - count"
+            },
+            "type": "ds.search"
+        }
+    },
+    "layout": {
+        "globalInputs": [
+            "input_global_trp"
+        ],
+        "layoutDefinitions": {
+            "layout_1": {
+                "options": {
+                    "display": "auto",
+                    "height": 1020,
+                    "width": 1440
+                },
+                "structure": [
+                    {
+                        "item": "viz_tQ8nuXq3",
+                        "position": {
+                            "h": 300,
+                            "w": 720,
+                            "x": 0,
+                            "y": 0
+                        },
+                        "type": "block"
+                    },
+                    {
+                        "item": "viz_brute",
+                        "position": {
+                            "h": 300,
+                            "w": 720,
+                            "x": 720,
+                            "y": 0
+                        },
+                        "type": "block"
+                    },
+                    {
+                        "item": "viz_3tOh8ugr",
+                        "position": {
+                            "h": 320,
+                            "w": 720,
+                            "x": 0,
+                            "y": 300
+                        },
+                        "type": "block"
+                    },
+                    {
+                        "item": "viz_Qbs9cxdt",
+                        "position": {
+                            "h": 320,
+                            "w": 720,
+                            "x": 720,
+                            "y": 300
+                        },
+                        "type": "block"
+                    },
+                    {
+                        "item": "viz_top10",
+                        "position": {
+                            "h": 400,
+                            "w": 1440,
+                            "x": 0,
+                            "y": 620
+                        },
+                        "type": "block"
+                    }
+                ],
+                "type": "absolute"
+            }
+        },
+        "options": {},
+        "tabs": {
+            "items": [
+                {
+                    "label": "Overview",
+                    "layoutId": "layout_1"
+                }
+            ]
+        }
+    },
+    "applicationProperties": {
+        "hideEdit": false,
+        "hideExport": false
+    }
+}

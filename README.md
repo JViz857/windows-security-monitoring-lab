@@ -5,7 +5,7 @@ A home SOC lab: I installed Splunk Enterprise on my own Windows laptop, pulled i
 **Built:** December 2026  
 **Tools:** Splunk Enterprise 10.9.0.3 (free trial), Splunk Dashboard Studio, SPL, Windows Event Logs, Windows 11
 
-![Windows Security Monitoring dashboard](screenshots/dashboard.png)
+![Windows Security Monitoring dashboard](dashboard.png)
 
 ---
 
@@ -19,7 +19,7 @@ A home SOC lab: I installed Splunk Enterprise on my own Windows laptop, pulled i
 | **Dashboard** | Five panels in Dashboard Studio, driven by one global time picker (default: last 30 days). |
 | **Account-change detection** | Covers user created / enabled / added to Administrators / removed / deleted (4720, 4722, 4732, 4733, 4726). Written but not yet validated (see [Limitations](#limitations)). |
 
-All searches are in [`detections/searches.spl`](detections/searches.spl). The dashboard source is in [`dashboard/windows_security_monitoring_dashboard.json`](dashboard/windows_security_monitoring_dashboard.json).
+All searches are in [`searches.spl`](searches.spl). The dashboard source is in [`windows_security_monitoring_dashboard.json`](windows_security_monitoring_dashboard.json).
 
 ---
 
@@ -123,17 +123,12 @@ The rule I followed: a **chart** when you're looking for a pattern, a **table** 
 
 ## Repo contents
 
-```
-windows-security-monitoring-lab/
-├── README.md
-├── dashboard/
-│   └── windows_security_monitoring_dashboard.json   # Dashboard Studio source
-├── data/
-│   └── failed_logins_per_day.csv                    # Exported panel data (daily counts only)
-├── detections/
-│   └── searches.spl                                 # Every search used in the lab
-└── screenshots/
-    └── dashboard.png
-```
+| File | What it is |
+|---|---|
+| `README.md` | This write-up |
+| `searches.spl` | Every search used in the lab |
+| `windows_security_monitoring_dashboard.json` | Dashboard Studio source (paste into Edit → Source to recreate the dashboard) |
+| `failed_logins_per_day.csv` | Exported panel data (daily counts only) |
+| `dashboard.png` | Dashboard screenshot |
 
 **Privacy:** no raw event logs are published. The repo contains only searches, dashboard code, aggregated counts, and screenshots with personal usernames and machine details left out.
