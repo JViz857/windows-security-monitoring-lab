@@ -1,0 +1,83 @@
+``` Windows Security Monitoring Lab: SPL searches
+``` Splunk Enterprise 10.9.0.3, local Windows event log inputs (Security, System, Application), index=main
+``` Lines wrapped in triple backticks are SPL comments.
+
+
+``` ===================================================================
+``` 1. Baseline: what does this machine log, and how often?
+``` Run with time range "All time" right after ingestion.
+``` ===================================================================
+index=main sourcetype=*WinEventLog*
+| stats count by source, EventCode
+| sort - count
+
+
+``` ===================================================================
+``` 2. Failed logons (Event ID 4625)
+``` Account_Name holds two values: [0] the account that made the attempt,
+``` [1] the account it tried to log in as.
+``` Tested with: runas /user:labtest cmd  (3 times, wrong password,
+``` labtest does not exist), which logs Logon_Type 2 failures.
+``` ===================================================================
+index=main source="WinEventLog:Security" EventCode=4625
+| table _time, Account_Name, Logon_Type, Failure_Reason
+
+
+``` ===================================================================
+``` 3. Brute-force detection: 3+ failed logons against one account in 5 minutes
+``` Saved as a scheduled alert:
+```   Title:     Brute Force - 3+ Failed Logins in 5 Min
+```   Schedule:  run every hour
+```   Trigger:   number of results > 0
+```   Action:    Add to Triggered Alerts, severity Medium
+``` ===================================================================
+index=main source="WinEventLog:Security" EventCode=4625
+| eval target=mvindex(Account_Name,1)
+| bin _time span=5m
+| stats count as failures by _time, target
+| where failures>=3
+
+
+``` ===================================================================
+``` 4. Account changes: create, enable, add to/remove from Administrators, delete
+``` STATUS: written, not yet validated. Creating a local test account with
+``` "net user labtest * /add" returned "Access is denied" on this machine.
+``` Planned test (elevated prompt, on a machine that allows it):
+```   net user labtest * /add
+```   net localgroup Administrators labtest /add
+```   net localgroup Administrators labtest /delete
+```   net user labtest /delete
+``` ===================================================================
+index=main source="WinEventLog:Security" EventCode IN (4720,4722,4732,4733,4726)
+| eval action=case(EventCode=4720,"User created", EventCode=4722,"User enabled", EventCode=4732,"Added to Administrators", EventCode=4733,"Removed from Administrators", EventCode=4726,"User deleted")
+| table _time, EventCode, action, Account_Name
+| sort _time
+
+
+``` ===================================================================
+``` Dashboard panels (Dashboard Studio, global time picker, default Last 30 days)
+``` ===================================================================
+
+``` Panel: Failed Logins per Day (column chart)
+index=main source="WinEventLog:Security" EventCode=4625
+| timechart span=1d count as "Failed logins"
+
+``` Panel: Logins by Type (bar chart)
+index=main source="WinEventLog:Security" EventCode=4624
+| eval logon=case(Logon_Type=2,"Interactive (keyboard)", Logon_Type=3,"Network", Logon_Type=5,"Service", Logon_Type=7,"Unlock", Logon_Type=10,"Remote Desktop", Logon_Type=11,"Cached", true(),"Other")
+| stats count by logon
+| sort - count
+
+``` Panel: Startups and Shutdowns (column chart)
+``` 6005 = event log service started (boot), 6006 = clean shutdown, 6008 = unexpected shutdown
+index=main source="WinEventLog:System" EventCode IN (6005,6006,6008)
+| eval event=case(EventCode=6005,"Startup", EventCode=6006,"Clean shutdown", EventCode=6008,"Unexpected shutdown")
+| timechart span=1d count by event
+
+``` Panel: Top 10 Event Codes (table)
+index=main sourcetype=*WinEventLog*
+| stats count by source, EventCode
+| sort - count
+| head 10
+
+``` Panel: Brute-Force Detections (table): same search as #3 above
